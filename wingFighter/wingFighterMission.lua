@@ -31,6 +31,10 @@ function getMacroIdFromName(name)
   return nil
 end
 
+function hideToolbar()
+  Screen:click('minimizeToolbar.jpg', ClickParams():setScore(0.9))
+end
+
 function scrollToBottom()
   for  i = 1, 3 do
     Screen:swipe({ SwipePoint(360,1058, 5, 1000),SwipePoint(360,10, 5, 100)})
@@ -50,7 +54,7 @@ end
 function goToBattleScreen()
   local battleScreen = Point(363, 1213)
 
-  while Screen:existClick('backButton.jpg', ClickParams()) do
+  while Screen:existClick((Screen:find('backButton.jpg', FinderParams():setDetectionType("IMAGE"))), ClickParams()) do
     Utils:sleep(1000)
   end
   Screen:click(battleScreen)
@@ -73,76 +77,56 @@ function checkForFreeGift()
   end
 end
 
-Dialog:init()
-Dialog:setTitle("Run options")
-Dialog:add(Row())
-Dialog:add(CheckBox(1, "Run missions"))
-Dialog:add(EditText(4, "Number of Runs"))
-Dialog:add(Column())
-Dialog:add(CheckBox(2, "Check for Diamonds"))
-Dialog:add(CheckBox(3, "Run Tasks"))
-Dialog:add(EditText(5, "Pause between runs (seconds)"))
-Dialog:show()
-local doRunMissions = Dialog:getValueById(1)
-local doCheckDiamonds = Dialog:getValueById(2)
-local doRunTasks = Dialog:getValueById(3)
-local maxIterations = Dialog:getValueById(4)
-local pauseBetweenRuns = Dialog:getValueById(5)
-if string.len(maxIterations) == 0 then
-  maxIterations = 0
-else
-  maxIterations = tonumber(maxIterations)
-end
-if string.len(pauseBetweenRuns) == 0 then
-  pauseBetweenRuns = 30000 -- pause for 30 seconds by default
-else
-  pauseBetweenRuns = tonumber(pauseBetweenRuns) * 1000
-end
-
-function runFighterMission()
+function runFighterMission(startMidRun)
   local middleChoice = Point(360,639)
   local confirmPoint = Point(460,1167)
+  local bypassEnergyCheck = startMidRun
 
-  local energyText = Region(139, 89, 99, 40):getText()
-  if energyText == nil or string.len(energyText) == 0 then
-    Utils:toast('No energy text found, exiting', 5000)
-    return false
+  if not bypassEnergyCheck then
+    bypassEnergyCheck = false
+    local energyText = Region(139, 89, 99, 40):getText()
+    if energyText == nil or string.len(energyText) == 0 then
+      Utils:toast('No energy text found, exiting', 5000)
+      return false
+    end
+
+    local remainingEnergy = tonumber(string.sub(energyText, 1, string.find(energyText, '/') - 1))
+    if remainingEnergy < 5 then
+      return false
+    end
+
+    Utils:toast('Iteration: ' .. iteration .. ', Remaining Energy: ' .. remainingEnergy, 10000)
+
+    -- start Mission
+    goToBattleScreen()
+    Screen:click((Screen:find('startMission.jpg', FinderParams():setDetectionType("IMAGE"))), ClickParams())
+
+    -- wait for weapon choice
+    Screen:wait('chooseYourSkill.jpg', 30000, FinderParams():setDetectionType("IMAGE"))
+    Screen:click(middleChoice)
+    Utils:sleep(500)
+    Screen:click(confirmPoint)
+    Utils:sleep(500)
+    -- start mission
+    Screen:click(confirmPoint)
   end
-
-  local remainingEnergy = tonumber(string.sub(energyText, 1, string.find(energyText, '/') - 1))
-  if remainingEnergy < 5 then
-    return false
-  end
-
-  Utils:toast('Iteration: ' .. iteration .. ', Remaining Energy: ' .. remainingEnergy, 10000)
-
-  -- start Mission
-  goToBattleScreen()
-  Screen:click((Screen:find('startMission.jpg', FinderParams():setDetectionType("IMAGE"))), ClickParams())
-
-  -- wait for weapon choice
-  Screen:wait('chooseYourSkill.jpg', 30000, FinderParams():setDetectionType("IMAGE"))
-  Screen:click(middleChoice)
-  Utils:sleep(500)
-  Screen:click(confirmPoint)
-  Utils:sleep(500)
-  -- start mission
-  Screen:click(confirmPoint)
 
   -- main loop
-
   while (true) do
     Utils:sleep(500)
     if Screen:exist('battleSkills.jpg', FinderParams():setDetectionType("IMAGE")) then
       buffChoice = chooseBuffOption()
-      if (buffChoice) then
-        Screen:click(buffChoice, ClickParams():setOffset(0, 69))
-      else
-        Screen:click(middleChoice)
+      if not buffChoice then
+        buffChoice = middleChoice
       end
+      Screen:click(buffChoice, ClickParams():setOffset(35, 100))
       Utils:sleep(500)
       Screen:click(confirmPoint)
       Utils:sleep(500)
+      if Screen:exist('battleSkills.jpg') then
+        Utils:alert('Confirm button not found ' .. buffChoice:getMiddlePoint():getX() .. ',' .. buffChoice:getMiddlePoint():getY())
+        return false
+      end
       if Screen:exist('doubleUpgrade.jpg', FinderParams():setDetectionType("IMAGE")) then
         Screen:click(366,1053)
       end
@@ -159,16 +143,50 @@ function runFighterMission()
   end
 end
 
+Dialog:init()
+Dialog:setTitle("Run options")
+Dialog:add(Row())
+Dialog:add(CheckBox(1, "Run missions"))
+Dialog:add(EditText(4, "Number of Runs"))
+Dialog:add(Column())
+Dialog:add(CheckBox(6, "Start mid-run "))
+Dialog:add(CheckBox(2, "Check for Diamonds"))
+Dialog:add(CheckBox(3, "Run Tasks"))
+Dialog:add(EditText(5, "Pause between runs (seconds)"))
+Dialog:show()
+local doRunMissions = Dialog:getValueById(1)
+local doCheckDiamonds = Dialog:getValueById(2)
+local doRunTasks = Dialog:getValueById(3)
+local maxIterations = Dialog:getValueById(4)
+local pauseBetweenRuns = Dialog:getValueById(5)
+local startMidRun = Dialog:getValueById(6)
+
+if string.len(maxIterations) == 0 then
+  maxIterations = 0
+else
+  maxIterations = tonumber(maxIterations)
+end
+if string.len(pauseBetweenRuns) == 0 then
+  pauseBetweenRuns = 30000 -- pause for 30 seconds by default
+else
+  pauseBetweenRuns = tonumber(pauseBetweenRuns) * 1000
+end
+
 if not (doRunMissions or doCheckDiamonds or doRunTasks) then
   Utils:alert('No tasks selected, exiting script')
   return
 end
 
+hideToolbar()
+
 while true do
-  checkForFreeGift()
---  Macro(getMacroIdFromName("checkDiamonds")):executeCode()
+  --Macro(getMacroIdFromName("checkDiamonds")):executeCode()
   if doRunMissions and (maxIterations == 0 or iteration <= maxIterations) then
-    runFighterMission()
+    runFighterMission(startMidRun)
+    if startMidRun then
+      startMidRun = false
+      iteration = 1
+    end
     iteration = iteration + 1
   end
   Utils:sleep(pauseBetweenRuns)

@@ -22,34 +22,54 @@ function hideToolbar()
 end
 
 function bypassMacroCheck()
-  if not Screen:existClick('number1.jpg') then
-    Utils:alert('Image One not found, exiting...')
-    return false
-  elseif not Screen:existClick('number2.jpg') then
-    Utils:alert('Image Two not found, exiting...')
-    return false
-  elseif not Screen:existClick('number3.jpg') then
-    Utils:alert('Image Three not found, exiting...')
-    return false
+  for i = 1,3 do
+    local clickFailed = true
+    local imageName = 'number' .. i .. '.jpg'
+    for j = 1,9999 do
+        if Screen:existClick(imageName) then
+            if not Screen:exist(imageName) then
+                clickFailed = false
+                break
+            end
+        end
+        Utils:toast('clicking ' .. i .. ' failed #' .. j, 2000)
+    end
+    if clickFailed then
+        Utils:alert('Failed to click number ' .. i .. ', exiting...')
+        return false
+    end
   end
   return true
 end
 
 Dialog:init()
 Dialog:setTitle("Run options")
-Dialog:add(CheckBox(1, "Run Event"))
-Dialog:add(CheckBox(2, "Run Brawl"))
-Dialog:add(CheckBox(3, "Run Normal"))
+local radioGroup = RadioGroup(1)
+radioGroup:add(RadioButton(2, "Normal"))
+radioGroup:add(RadioButton(3, "Event"))
+radioGroup:add(RadioButton(4, "Brawl"))
+Dialog:add(radioGroup)
 Dialog:show()
-local runEvent = Dialog:getValueById(1)
-local runBrawl = Dialog:getValueById(2)
-local runNormal = Dialog:getValueById(3)
+local runNormal = Dialog:getValueOf(radioGroup) == 2
+local runEvent = Dialog:getValueOf(radioGroup) == 3
+local runBrawl = Dialog:getValueOf(radioGroup) == 4
+
 local gameHasStarted = false
+
+if not (runEvent or runBrawl or runNormal) then
+    Utils:alert('No mode selected, exiting...')
+    return
+end
+
+hideToolbar()
 
 while true do
     if not gameHasStarted then
-        if not Screen:existClick('battleButton.jpg', ClickParams()) then
+        if runNormal and not Screen:existClick('battleButton.jpg', ClickParams()) then
             Utils:alert('Battle button not found, exiting...')
+            break
+        elseif runBrawl and not Screen:existClick('brawlButton.jpg', ClickParams()) then
+            Utils:alert('Brawl button not found, exiting...')
             break
         elseif not Screen:existClick('battleButton.jpg', ClickParams()) then
             Utils:alert('Second Battle button not found, exiting...')
@@ -57,12 +77,16 @@ while true do
         else
             gameHasStarted = true
         end
-    elseif Screen:exist('number1.jpg', FinderParams()) then
+    elseif Screen:exist('macroCheck.jpg', FinderParams()) then
         if not bypassMacroCheck() then
             break
         end
     elseif Screen:existClick('claimButton.jpg', ClickParams()) then
         Utils:sleep(2222)
         gameHasStarted = false
+    else
+        Screen:existClick('connectionLostButton.jpg', ClickParams())
+        Utils:toast('nothing to do, sleeping', 3000)
+        Utils:sleep(5000)
     end
 end

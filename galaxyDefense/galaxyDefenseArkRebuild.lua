@@ -1,72 +1,68 @@
 local options = {
   { -- tesla, lightning, drone
-  ['electric enhancement'] = 5,
-  ['swarm assault'] = 3,
-  ['electro acceleration'] = 4,
-  ['trap matrix'] = 4,
-  ['field suppression'] = 5,
-  ['field expansion'] = 1,
-  ['teleport damage'] = 6,
-  ['energy surge'] = 5,
-  ['projectile fission'] = 3,
-  ['energy surge'] = 5,
-  ['electro-wasps'] = 3,
-  ['electro boost'] = 3,
-  ['chain expansion'] =4,
-  ['life erosion'] = 9,
-  ['teleport damage'] = 9
+    ['electric enhancement'] = 5,
+    ['swarm assault'] = 3,
+    ['electro acceleration'] = 4,
+    ['field suppression'] = 5,
+    ['field expansion'] = 1,
+    ['energy surge'] = 5,
+    ['projectile fission'] = 3,
+    ['electro-wasps'] = 3,
+    ['electro boost'] = 3,
+    ['chain expansion'] = 4,
   },
   { -- laser, lightning, drone
-  ['swarm assault'] = 3,
-  ['trap matrix'] = 4,
-  ['field suppression'] = 5,
-  ['field expansion'] = 1,
-  ['teleport damage'] = 5,
-  ['energy surge'] = 5,
-  ['projectile fission'] = 2,
-  ['damage increase'] = 4,
-  ['stacking damage'] = 4,
-  ['refraction pull'] = 4
+    ['swarm assault'] = 3,
+    ['field suppression'] = 5,
+    ['field expansion'] = 1,
+    ['energy surge'] = 5,
+    ['projectile fission'] = 2,
+    ['damage increase'] = 4,
+    ['stacking damage'] = 4,
+    ['refraction pull'] = 4
   },
   { -- fire only
-  ['flame trail'] = 3,
-  ['mini drones'] = 3,
-  ['duration extension'] = 3,
-  ['blazing trail'] = 3,
-  ['chain expansion'] = 1,
-  ['lightning trail'] = 2
+    ['flame trail'] = 3,
+    ['mini drones'] = 3,
+    ['duration extension'] = 3,
+    ['blazing trail'] = 3,
+    ['chain expansion'] = 1,
+    ['lightning trail'] = 2
   },
   { -- electric only
-  ['electric enhancement'] = 9,
-  ['electro acceleration'] = 4,
-  ['trap matrix'] = 4,
-  ['cooperative beam'] = 1,
-  ['projectile fission'] = 3,
-  ['enhanced matrix'] = 3,
-  ['electro boost'] = 3,
-  ['chain expansion'] =4,
-  ['lightning boost'] = 2,
-  -- hive-speficic
-  ['electro-wasps'] = 3,
-  ['swarm echo'] = 1,
-  ['rapid barrage'] = 1,
-  ['contact pulse'] = 2,
-  ['amplified pulse'] = 5,
-  -- laser-speficic
-  ['damage increase'] = 1
+    ['electric enhancement'] = 9,
+    ['electro acceleration'] = 4,
+    ['cooperative beam'] = 1,
+    ['projectile fission'] = 3,
+    ['enhanced matrix'] = 3,
+    ['electro boost'] = 3,
+    ['chain expansion'] = 4,
+    ['lightning boost'] = 2,
+    -- hive-speficic
+    ['electro-wasps'] = 3,
+    ['swarm echo'] = 1,
+    ['rapid barrage'] = 1,
+    ['contact pulse'] = 2,
+    ['amplified pulse'] = 5,
+    -- laser-speficic
+    ['damage increase'] = 1
   },
   { -- wheeel + aeroblast
-  ['flame trail'] = 3,
-  ['mini drones'] = 3,
-  ['duration extension'] = 3,
-  ['blazing trail'] = 3
+    ['flame trail'] = 3,
+    ['mini drones'] = 3,
+    ['duration extension'] = 3,
+    ['blazing trail'] = 3
   }
 }
 
 local mustHaveCards = {
   ['life erosion'] = 99,
   ['teleport damage'] = 99,
-  ['random disturbance'] = 99
+  ['random disturbance'] = 99,
+  ['lightning paralysis'] = 99,
+  ['swarm fury'] = 99,
+  ['extra barrage'] = 99,
+  ['trap matrix'] = 99
 }
 
 function waitClick(templateName, sleepTime, maxLoops)
@@ -115,7 +111,6 @@ function getAllOptions()
   o[1] = prettifyText(Region(29, 524, 198, 42):getText())
   o[2] = prettifyText(Region(261, 524, 198, 42):getText())
   o[3] = prettifyText(Region(492, 524, 198, 42):getText())
-
   return o
 end
 
@@ -130,19 +125,25 @@ function pickCard(cardList, mustHaveList)
       Utils:sleep(500)
       availableOptions = getAllOptions()
     end
+
     local optionName = availableOptions[i]
-    if optionName == '' then
+
+    if optionName == nil or optionName == '' then
       Utils:alert('NOT FOUND OPTION')
       return -1
-    elseif mustHaveList[optionName] ~= nil or (cardList[optionName] and cardList[optionName] > bestChoiceRank) then
+
+    elseif mustHaveList[optionName] ~= nil then
+      bestChoiceRank = mustHaveList[optionName]
+      bestChoice = i
+    elseif (cardList[optionName] ~= nil and cardList[optionName] > bestChoiceRank) then
       bestChoiceRank = cardList[optionName]
       bestChoice = i
     end
     if (i == 3) then
       if bestChoice > 0 then
+        Screen:click(129 + (232 * (bestChoice - 1)), 636)
         Utils:toast('Choosing must-have option: ' .. bestChoice, 5000)
         Utils:sleep(2000)
-        Screen:click(129 + (232 * (bestChoice - 1)), 636)
         return bestChoice
       elseif Screen:existClick('refreshButton.jpg', ClickParams()) then
         i = 1
@@ -157,8 +158,8 @@ function pickCard(cardList, mustHaveList)
           end
           j = j + 1
         end
+        Screen:click(123 + (232 * (j - 1)), 636, ClickParams())
         Utils:toast('Nothing found for "' .. availableOptions[1] .. '","' .. availableOptions[2] .. '","' .. availableOptions[3] .. '" choose option ' .. j, 5000)
-        Screen:click(129 + (232 * (j - 1)), 636)
         return 0
       end
     else
@@ -203,7 +204,7 @@ while (true) do
         restartGame()
       end
     else
-      pickCard(options[4], mustHaveCards)
+      pickCard(options[1], mustHaveCards)
     end
   else
     Utils:toast('nothing, sleeping')
