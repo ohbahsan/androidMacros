@@ -1,5 +1,6 @@
 local SLEEP_MINUTES = 10
-local SLEEP_NOTIFICATION_PERIOD = 30
+local SLEEP_NOTIFICATION_PERIOD = 15
+local SLEEP_NOTIFICATION_DURATION = 1
 local gemBomb = Point(87, 687)
 local cherryBomb = Point(138, 687)
 local batteryBomb = Point(192, 687)
@@ -13,7 +14,6 @@ local androidHomeButton = Point(270, 953)
 local offlineConfirmButton = Point(274, 896)
 local lootBugPopupCloseButton = Point(448, 129)
 
--- Helper function to generate a random delay with a base value and variance
 local function randomizeDelay(base, variance)
     return base + math.random(-variance, variance)
 end
@@ -27,8 +27,7 @@ local function idleClick(p)
     local rx = p:getX() + math.random(-3, 3)
     local ry = p:getY() + math.random(-3, 3)
     local randomizedPoint = Point(rx, ry)
-    
-    -- Randomize delay and duration slightly
+
     local delay = randomizeDelay(100, 20)
     local duration = randomizeDelay(80, 10)
 
@@ -170,12 +169,19 @@ local function sanityCheck()
     if not Screen:find("freebieClaimButton.jpg") then
         error("Sanity check failed, freebIeClaimButton not found")
     end
+    idleClick(taskbarCloseButton)
 end
 
 local function collectFreebie()
     if not specialExistClick("storeIcon.jpg") then
-        error("'storeIcon.jpg' undetected")
-        return
+        local i = 0
+        Utils:toast("store icon not found, point clicking instead", 500)
+        while Screen:find("storeIcon.jpg") do
+            idleClick(storeButton)
+            i = i + 1
+            Utils:toast("store click retry #" .. i, 100)
+            Utils:Sleep(randomizeDelay(500, 100))
+        end
     end
 
     Utils:toast("going to store", 500)
@@ -185,6 +191,30 @@ local function collectFreebie()
     midPause()
 
     idleClick(taskbarCloseButton)
+end
+
+local function dismissNotes()
+    local dismissNotePoint = Point(35, 491)
+    local colorSamplePoint = Point(160, 464)
+
+    local i = 0
+    while true do
+        local colorHex = Screen:getColor(colorSamplePoint):getHex()
+        if colorHex == "#101019" or colorHex == "#101419" then
+            i = i + 1
+            idleClick(dismissNotePoint)
+            Utils:toast("dismissing note try #" .. i, 400)
+            Utils:sleep(500)
+        else
+            break
+        end
+        if i > 10 then
+            Utils:toast("too many note dismiss attempts, exiting", 1000)
+            return
+        end
+    end
+    Utils:toast(i .. " notes dismissed", 800)
+    Utils:sleep(1000)
 end
 
 local function clickLootbug(p)
@@ -211,9 +241,13 @@ local function clickLootbug(p)
 end
 
 local sleepNotificationPeriodInMs = SLEEP_NOTIFICATION_PERIOD * 1000
+local sleepNotificationDurationInMs = SLEEP_NOTIFICATION_DURATION * 1000
+Utils:sleep(3000)
 sanityCheck()
+Utils:sleep(1000)
 
 while true do
+    dismissNotes()
     idleClick(taskbarCloseButton)
 
     for i = 1, 3 do
@@ -240,29 +274,21 @@ while true do
     midPause()
     collectFreebie()
 
-    -- Calculate randomized total sleep duration in milliseconds
     local finalSleepMs = randomizeDelay((SLEEP_MINUTES * 60000), 60000 * 3)
     local remainingMs = finalSleepMs
 
-    -- Execute decrementing sleep loop with 60-second interval notifications
     while remainingMs > 0 do
-        -- Convert remaining milliseconds to total seconds
         local totalSeconds = math.floor(remainingMs / 1000)
-
-        -- Extract minutes and remaining seconds
         local minutes = math.floor(totalSeconds / 60)
         local seconds = totalSeconds % 60
 
-        -- Calculate safe toast duration to prevent overflow past wake up
         local toastDurationMs = remainingMs
-        if toastDurationMs > 3000 then
-            toastDurationMs = 3000
+        if toastDurationMs > sleepNotificationDurationInMs then
+            toastDurationMs = sleepNotificationDurationInMs
         end
 
-        -- Format and broadcast the countdown string
-        Utils:toast(string.format("Waking up in %d minutes and %d seconds", minutes, seconds), toastDurationMs)
+        Utils:toast(string.format("Waking up in %02d:%02d", minutes, seconds), toastDurationMs)
 
-        -- Evaluate remaining time and sleep in up to 60-second blocks
         if remainingMs >= sleepNotificationPeriodInMs then
             Utils:sleep(sleepNotificationPeriodInMs)
             remainingMs = remainingMs - sleepNotificationPeriodInMs
